@@ -189,14 +189,14 @@ def vep_json_to_ht(vep_results_paths: list[str], out_path):
     )
     ht = hl.import_table(paths=vep_results_paths, no_header=True, types={'f0': json_schema})
     ht = ht.transmute(vep=ht.f0)
-    # Can't use ht.vep.start for start because it can be modified by VEP (e.g. it
-    # happens for indels). So instead parsing POS from the original VCF line stored
-    # as ht.vep.input field.
-    original_vcf_line = ht.vep.input
-    start = hl.parse_int(original_vcf_line.split('\t')[1])
-    chrom = ht.vep.seq_region_name
-    ht = ht.annotate(locus=hl.locus(chrom, start))
-    ht = ht.key_by(ht.locus)
+
+    # split the input to generate a full locus+alleles key
+    split_vep_input = ht.vep.input.split('\t')
+    ht = ht.annotate(
+        locus=hl.locus(ht.vep.seq_region_name, hl.parse_int(split_vep_input[1])),
+        alleles=[split_vep_input[3], split_vep_input[4]],
+    )
+    ht = ht.key_by(ht.locus, ht.alleles)
     ht.write(str(out_path), overwrite=True)
 
 

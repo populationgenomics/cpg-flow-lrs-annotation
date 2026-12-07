@@ -51,7 +51,7 @@ def annotate_cohort(
         f'Adding VEP annotations into the Matrix Table from {vep_ht_path}.'
         f'VEP loaded as {vep_ht.n_partitions()} partitions',
     )
-    mt = mt.annotate_rows(vep=vep_ht[mt.locus].vep)
+    mt = mt.annotate_rows(vep=vep_ht[mt.row_key].vep)
 
     # Remove any contigs not in the 22 autosomes, X, Y, M
     if remove_invalid_contigs:
