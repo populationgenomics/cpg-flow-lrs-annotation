@@ -51,7 +51,7 @@ def annotate_cohort(
         f'Adding VEP annotations into the Matrix Table from {vep_ht_path}.'
         f'VEP loaded as {vep_ht.n_partitions()} partitions',
     )
-    mt = mt.annotate_rows(vep=vep_ht[mt.locus].vep)
+    mt = mt.annotate_rows(vep=vep_ht[mt.row_key].vep)
 
     # Remove any contigs not in the 22 autosomes, X, Y, M
     if remove_invalid_contigs:
@@ -67,9 +67,6 @@ def annotate_cohort(
         )
         mt = mt.filter_rows(standard_contigs.contains(mt.locus.contig))
 
-    # Splitting multi-allelics. We do not handle AS info fields here - we handle
-    # them when loading VQSR instead, and populate entire "info" from VQSR.
-    mt = hl.split_multi_hts(mt.annotate_rows(locus_old=mt.locus, alleles_old=mt.alleles))
     mt = checkpoint_hail(mt, 'mt-vep-split.mt', checkpoint_prefix)
 
     ref_ht = hl.read_table(reference_path('seqr_combined_reference_data'))
