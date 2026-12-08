@@ -42,7 +42,7 @@ def annotate_cohort(
         min_partitions=config_retrieve(['workflow', 'import_vcf_min_partitions'], 50),
     )
 
-    mt = checkpoint_hail(mt, 'mt-imported.mt', checkpoint_prefix)
+    mt = checkpoint_hail(mt, 'vcf-mt-imported.mt', checkpoint_prefix)
 
     logger.info(f'Imported VCF {vcf_path} as {mt.n_partitions()} partitions')
 
