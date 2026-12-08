@@ -41,11 +41,12 @@ def annotate_cohort(
         array_elements_required=False,
         min_partitions=config_retrieve(['workflow', 'import_vcf_min_partitions'], 50),
     )
-    mt.checkpoint(output=str(checkpoint_prefix) + 'mt-imported.mt', overwrite=True)
+
+    mt = checkpoint_hail(mt, 'vcf-mt-imported.mt', checkpoint_prefix)
+
     logger.info(f'Imported VCF {vcf_path} as {mt.n_partitions()} partitions')
 
-    # Annotate VEP. Do it before splitting multi, because we run VEP on unsplit VCF,
-    # and hl.split_multi_hts can handle multiallelic VEP field.
+    # Annotate VEP from Hail Table
     vep_ht = hl.read_table(vep_ht_path)
     logger.info(
         f'Adding VEP annotations into the Matrix Table from {vep_ht_path}.'
@@ -62,12 +63,10 @@ def annotate_cohort(
             '14', '15', '16', '17', '18', '19', '20', '21', '22', 'X', 'Y', 'M',
         ]
         # fmt: on
-        standard_contigs = hl.literal(
-            hl.literal([f'chr{chrom}' for chrom in chromosomes]),
-        )
+        standard_contigs = hl.literal([f'chr{chrom}' for chrom in chromosomes])
         mt = mt.filter_rows(standard_contigs.contains(mt.locus.contig))
 
-    mt = checkpoint_hail(mt, 'mt-vep-split.mt', checkpoint_prefix)
+    mt = checkpoint_hail(mt, 'mt-vep.mt', checkpoint_prefix)
 
     ref_ht = hl.read_table(reference_path('seqr_combined_reference_data'))
     clinvar_ht = hl.read_table(reference_path('seqr_clinvar'))
@@ -87,9 +86,6 @@ def annotate_cohort(
         AC=mt.info.AC[0],
         AF=mt.info.AF[0],
         AN=mt.info.AN,
-        aIndex=mt.a_index,
-        wasSplit=mt.was_split,
-        originalAltAlleles=variant_id.get_expr_for_variant_ids(mt.locus_old, mt.alleles_old),
         sortedTranscriptConsequences=vep.get_expr_for_vep_sorted_transcript_consequences_array(mt.vep),
         variantId=variant_id.get_expr_for_variant_id(mt),
         contig=variant_id.get_expr_for_contig(mt.locus),
@@ -104,6 +100,7 @@ def annotate_cohort(
         clinvar_data=clinvar_ht[mt.row_key],
         ref_data=ref_ht[mt.row_key],
     )
+
     if avi_table := config_retrieve(['references', 'avi_table'], None):
         refavis_ht = hl.read_table(avi_table)
         logger.info('Annotating with refavis data')
